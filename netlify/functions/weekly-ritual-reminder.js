@@ -4,6 +4,7 @@
 // (planner_data.data.ritualDay, 0=Mon…6=Sun, default 6=Sunday).
 
 const { sendPush } = require('./send-push');
+const { fetchWithRetry } = require('./_lib/fetch-retry');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -21,9 +22,11 @@ exports.handler = async () => {
     return { statusCode: 500, body: JSON.stringify({ error: 'Missing env vars' }) };
   }
 
-  const res = await fetch(
+  // Retried: a single transient 5xx used to cost this run entirely (2026-12-01).
+  const res = await fetchWithRetry(
     `${SUPABASE_URL}/rest/v1/push_subscriptions?weekly_ritual=eq.true&select=*`,
-    { headers: supabaseHeaders }
+    { headers: supabaseHeaders },
+    { label: 'weekly-ritual-reminder' }
   );
 
   if (!res.ok) {
